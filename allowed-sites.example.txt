@@ -1,0 +1,39 @@
+# KID KIOSK - ALLOWED WEBSITES
+# Edit in Notepad and save. If the kiosk account is signed in, press the update button on its start page
+# (or sign out and in) to use the new list.
+# Everything NOT listed here is blocked. Lines starting with # are ignored.
+#
+#   example.org                       allow the site and its subdomains
+#   example.org | My note             same (the name is only a note)
+#   www.example.org/lessons/          only pages under that path, on exactly that host (case matters)
+#   ~cdn.example.net                  helper server: pages may load files from it, it can't be opened
+#   youtube.com only-inside a.org     YouTube player embedded in pages only, never YouTube itself
+#
+# If a site looks broken, look in logs\blocked.txt (next to this file) for what it is missing.
+
+# --- Websites (examples, replace with your own) ---
+simple.wikipedia.org | Simple Wikipedia
+nasa.gov | NASA
+pbskids.org | PBS Kids
+
+# --- Helpers for the sites above ---
+~upload.wikimedia.org
+
+# --- YouTube player inside allowed pages (delete this part for no YouTube at all) ---
+youtube.com only-inside nasa.gov
+youtube-nocookie.com only-inside nasa.gov
+~ytimg.com
+~googlevideo.com
+~ggpht.com
+~jnn-pa.googleapis.com
+~www.google.com
+~www.gstatic.com
+~fonts.googleapis.com
+~fonts.gstatic.com
+
+# --- "Sign in with Google" only, NOT search or Gmail (remove the # to use) ---
+#accounts.google.com
+#accounts.youtube.com
+#~ssl.gstatic.com
+#~lh3.googleusercontent.com
+#www.google.com/recaptcha/
