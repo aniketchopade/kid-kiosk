@@ -1,3 +1,4 @@
-# your own list stays private
+# your own list and records stay private
 allowed-sites.txt
+*.local.md
 *.zip

@@ -43,6 +43,10 @@ If a page looks broken, `C:\ProgramData\KidKiosk\logs\blocked.txt` shows the ser
 - `only-inside` limits YouTube to its embedded player, but the player works in every allowed page, not only the named one.
 - This is a parental control, not protection against someone with administrator access or another boot disk. Give your own account a password.
 
+## Administrator steps
+
+[ADMIN.md](ADMIN.md) lists every change made with administrator rights, how to check it and how to undo it. Each run of the installer is logged in `C:\ProgramData\KidKiosk\logs\install-<date>.txt`.
+
 ## Uninstall
 
 Sign the child out and double-click `uninstall.cmd`. The account and your list are kept.

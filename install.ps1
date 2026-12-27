@@ -8,9 +8,24 @@ $node = "$env:ProgramFiles\nodejs\node.exe"; $port = 18888
 function Step($t) { Write-Host "`n> $t" -ForegroundColor Cyan }
 function Native { $exe, $rest = $args; & $exe @rest | Out-Null; if ($LASTEXITCODE) { throw "$exe failed (code $LASTEXITCODE): $rest" } }
 
+function Invoke-Hive([string[]]$RegArgs) { # reg.exe with retries: the file can be briefly locked by Windows or antivirus
+    $ErrorActionPreference = 'Continue'
+    for ($i = 1; $i -le 15; $i++) {
+        [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+        $out = (& reg.exe @RegArgs 2>&1 | Out-String).Trim()
+        if (-not $LASTEXITCODE) { return $true }
+        if ($i -eq 1) { Write-Host "  waiting (reg $($RegArgs[0])): $out" }
+        Start-Sleep 2
+    }
+    return $false
+}
+
 Step 'Checking'
 $me = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Please run this from an administrator PowerShell window.' }
+New-Item -ItemType Directory -Force "$data\logs" | Out-Null
+Start-Transcript "$data\logs\install-$(Get-Date -Format yyyyMMdd-HHmmss).txt" | Out-Null # record of every admin run
+trap { Write-Host "`nSTOPPED: $_" -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch { }; exit 1 }
 foreach ($f in $node, "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") {
     if (-not (Test-Path $f) -or (Get-AuthenticodeSignature $f).Status -ne 'Valid') { throw "Missing or unsigned: $f" }
 }
@@ -19,7 +34,7 @@ if (Get-NetFirewallProfile | Where-Object { "$($_.Enabled)" -ne 'True' }) { thro
 $user = Get-LocalUser -Name $KidUser -ErrorAction SilentlyContinue
 $cred = $null
 if (-not $user) {
-    if ((Read-Host "Account '$KidUser' does not exist. Create it as a standard user? (y/n)") -ne 'y') { return }
+    if ((Read-Host "Account '$KidUser' does not exist. Create it as a standard user? (y/n)") -ne 'y') { throw 'Cancelled, nothing was changed.' }
     $pw = Read-Host 'Choose a password for it (cannot be empty)' -AsSecureString
     if ($pw.Length -eq 0) { throw 'A password is required.' }
     $user = New-LocalUser -Name $KidUser -Password $pw -PasswordNeverExpires -UserMayNotChangePassword -Description 'Kid Kiosk'
@@ -73,7 +88,7 @@ New-NetFirewallRule -Name $rule -DisplayName "Kid Kiosk: block internet for $Kid
 
 Step 'Replacing its Windows desktop with the kiosk'
 $tmp = 'KidKioskSetup'
-Native reg load "HKU\$tmp" $hive
+if (-not (Invoke-Hive 'load', "HKU\$tmp", $hive)) { throw "Could not open the settings of '$KidUser'. Run this from a normal PowerShell window or install.cmd, not from inside another app. If that is what you did, restart the PC and try again before that account signs in." }
 try {
     $root = "Registry::HKEY_USERS\$tmp\Software"
     function SetValue($key, $name, $value) {
@@ -87,8 +102,7 @@ try {
     Native $node "$app\app\policy.js" $config "HKEY_USERS\$tmp" "$app\work" --once
 }
 finally {
-    for ($i = 0; $i -lt 10; $i++) { [GC]::Collect(); [GC]::WaitForPendingFinalizers(); reg unload "HKU\$tmp" 2>&1 | Out-Null; if (-not $LASTEXITCODE) { break }; Start-Sleep 1 }
-    if ($LASTEXITCODE) { Write-Warning 'Could not release the account settings file. Restart the PC before signing in to the kiosk account.' }
+    if (-not (Invoke-Hive 'unload', "HKU\$tmp")) { Write-Warning 'Could not release the account settings file. Restart the PC before signing in to the kiosk account.' }
 }
 
 Step 'Adding a desktop shortcut to the list'
@@ -103,3 +117,4 @@ $blocked = Probe 'example.com'; $allowed = Probe $site
 Write-Host "  example.com: $blocked (want 403)   ${site}: $allowed (want 200)"
 if ($blocked -ne '403' -or $allowed -ne '200') { Write-Warning 'The filter is not answering as expected. The kiosk account stays offline until it does.' }
 else { Write-Host "`nDone. Sign out and sign in as '$KidUser' to try it. Ctrl+Alt+Del always lets you sign out." -ForegroundColor Green }
+Stop-Transcript | Out-Null
